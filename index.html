@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>구구단 산성비 게임</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f8ff;
+        }
+        #game-container {
+            width: 600px;
+            border: 5px solid #4682b4;
+            border-radius: 15px;
+            background-color: #ffffff;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            text-align: center;
+            padding: 20px;
+        }
+        #game-screen {
+            width: 100%;
+            height: 500px;
+            border: 2px solid #b0c4de;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #e6f7ff, #ffffff);
+        }
+        .problem {
+            position: absolute;
+            background-color: #4CAF50;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+        #input-field {
+            width: 80%;
+            padding: 15px;
+            font-size: 1.2em;
+            margin-top: 15px;
+            border: 2px solid #ccc;
+            border-radius: 10px;
+        }
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        h1, h2 {
+            margin: 10px;
+        }
+        button {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            cursor: pointer;
+            border: none;
+            border-radius: 10px;
+            background-color: #ff6347;
+            color: white;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        button:hover {
+            background-color: #ff4500;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="hud">
+        <span>점수: <span id="score">0</span></span>
+        <span>생명: <span id="lives">5</span></span>
+    </div>
+    <div id="game-screen">
+        <div id="start-screen">
+            <h1>구구단 산성비</h1>
+            <p>내려오는 구구단 문제의 정답을 입력하세요!</p>
+            <button onclick="startGame()">게임 시작</button>
+        </div>
+        <div id="game-over-screen" style="display: none;">
+            <h2>게임 종료</h2>
+            <p>최종 점수: <span id="final-score">0</span>점</p>
+            <button onclick="startGame()">다시 시작</button>
+        </div>
+    </div>
+    <input type="text" id="input-field" placeholder="정답을 입력하고 Enter" disabled>
+</div>
+
+<script>
+    const gameScreen = document.getElementById('game-screen');
+    const inputField = document.getElementById('input-field');
+    const scoreDisplay = document.getElementById('score');
+    const livesDisplay = document.getElementById('lives');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const finalScoreDisplay = document.getElementById('final-score');
+
+    let score = 0;
+    let lives = 5;
+    let gameInterval;
+    let activeProblems = [];
+    let isPlaying = false;
+
+    function startGame() {
+        score = 0;
+        lives = 5;
+        scoreDisplay.textContent = score;
+        livesDisplay.textContent = lives;
+        isPlaying = true;
+        inputField.disabled = false;
+        inputField.value = '';
+        inputField.focus();
+
+        startScreen.style.display = 'none';
+        gameOverScreen.style.display = 'none';
+        
+        activeProblems.forEach(p => p.element.remove());
+        activeProblems = [];
+
+        gameInterval = setInterval(createProblem, 2000);
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    function createProblem() {
+        if (!isPlaying) return;
+
+        const num1 = Math.floor(Math.random() * 8) + 2;
+        const num2 = Math.floor(Math.random() * 9) + 1;
+        const answer = num1 * num2;
+
+        const problemElement = document.createElement('div');
+        problemElement.className = 'problem';
+        problemElement.textContent = `${num1} × ${num2} = `;
+        problemElement.dataset.answer = answer;
+
+        const startX = Math.random() * (gameScreen.clientWidth - 100);
+        problemElement.style.left = `${startX}px`;
+        problemElement.style.top = '0px';
+
+        gameScreen.appendChild(problemElement);
+        
+        activeProblems.push({
+            element: problemElement,
+            y: 0
+        });
+    }
+    
+    function gameLoop() {
+        if (!isPlaying) return;
+
+        const fallSpeed = 1;
+
+        activeProblems.forEach((problem, index) => {
+            problem.y += fallSpeed;
+            problem.element.style.top = `${problem.y}px`;
+
+            if (problem.y > gameScreen.clientHeight) {
+                problem.element.remove();
+                activeProblems.splice(index, 1);
+                updateLives(-1);
+            }
+        });
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    inputField.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && inputField.value !== '') {
+            const userAnswer = parseInt(inputField.value);
+            let solved = false;
+
+            for (let i = activeProblems.length - 1; i >= 0; i--) {
+                const problem = activeProblems[i];
+                if (parseInt(problem.element.dataset.answer) === userAnswer) {
+                    problem.element.remove();
+                    activeProblems.splice(i, 1);
+                    updateScore(10);
+                    solved = true;
+                    break;
+                }
+            }
+            
+            if (solved) {
+                inputField.style.backgroundColor = '#90ee90';
+                setTimeout(() => { inputField.style.backgroundColor = ''; }, 200);
+            } else {
+                inputField.style.backgroundColor = '#ffcccb';
+                setTimeout(() => { inputField.style.backgroundColor = ''; }, 200);
+            }
+            
+            inputField.value = '';
+        }
+    });
+
+    function updateScore(points) {
+        score += points;
+        scoreDisplay.textContent = score;
+    }
+
+    function updateLives(change) {
+        lives += change;
+        if (lives <= 0) {
+            lives = 0;
+            endGame();
+        }
+        livesDisplay.textContent = lives;
+    }
+
+    function endGame() {
+        isPlaying = false;
+        clearInterval(gameInterval);
+        inputField.disabled = true;
+
+        finalScoreDisplay.textContent = score;
+        gameOverScreen.style.display = 'flex';
+    }
+</script>
+
+</body>
+</html>
